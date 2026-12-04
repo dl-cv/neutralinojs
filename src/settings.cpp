@@ -1,11 +1,19 @@
 #include <string>
 #include <iostream>
 #include <fstream>
+#include <filesystem>
 #include <algorithm>
 #include <regex>
 #include <vector>
 #include <map>
 #include <set>
+
+#if defined(_WIN32)
+#define _WINSOCKAPI_
+#include <windows.h>
+#include <shlobj.h>
+#pragma comment(lib, "Shell32.lib")
+#endif
 
 #include "lib/json/json.hpp"
 #include "settings.h"
@@ -38,6 +46,50 @@ string joinAppPath(const string &filename) {
 
 string getAppPath() {
     return appPath;
+}
+
+string getDataPath() {
+#if defined(_WIN32)
+    wstring appdataDir;
+    wchar_t envAppData[32767];
+    DWORD envLen = GetEnvironmentVariableW(L"APPDATA", envAppData, 32767);
+    if(envLen > 0 && envLen < 32767) {
+        appdataDir.assign(envAppData, envLen);
+    }
+    if(appdataDir.empty()) {
+        PWSTR knownPath = nullptr;
+        if(SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &knownPath)) && knownPath != nullptr) {
+            appdataDir.assign(knownPath);
+        }
+        if(knownPath != nullptr) {
+            CoTaskMemFree(knownPath);
+        }
+    }
+    if(appdataDir.empty()) {
+        return appPath;
+    }
+
+    wchar_t exePathBuf[4096];
+    DWORD exeLen = GetModuleFileNameW(nullptr, exePathBuf, 4096);
+    wstring exeStem = L"neutralino";
+    if(exeLen > 0 && exeLen < 4096) {
+        wstring stem = std::filesystem::path(wstring(exePathBuf, exeLen)).stem().wstring();
+        if(!stem.empty()) {
+            exeStem = stem;
+        }
+    }
+
+    string normalizedAppData = helpers::wstr2str(appdataDir);
+    normalizedAppData = helpers::normalizePath(normalizedAppData);
+    string normalizedExeStem = helpers::wstr2str(exeStem);
+    return normalizedAppData + "/dlcv/" + normalizedExeStem;
+#else
+    return appPath;
+#endif
+}
+
+string joinDataPath(const string &filename) {
+    return getDataPath() + filename;
 }
 
 string getConfigFile() {

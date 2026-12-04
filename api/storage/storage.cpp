@@ -45,7 +45,7 @@ json getData(const json &input) {
     json errorPayload = __validateStorageBucket(key);
     if(!errorPayload.is_null())
         return errorPayload;
-    string bucketPath = settings::joinAppPath(NEU_STORAGE_DIR);
+    string bucketPath = settings::joinDataPath(NEU_STORAGE_DIR);
     string filename = bucketPath + "/" + key + NEU_STORAGE_EXT;
 
     fs::FileReaderResult fileReaderResult;
@@ -69,11 +69,11 @@ json setData(const json &input) {
     json errorPayload = __validateStorageBucket(key);
     if(!errorPayload.is_null())
         return errorPayload;
-    string bucketPath = settings::joinAppPath(NEU_STORAGE_DIR);
+    string bucketPath = settings::joinDataPath(NEU_STORAGE_DIR);
 
     filesystem::create_directories(CONVSTR(bucketPath));
     #if defined(_WIN32)
-    SetFileAttributesA(bucketPath.c_str(), FILE_ATTRIBUTE_HIDDEN);
+    SetFileAttributesW(CONVSTR(bucketPath).c_str(), FILE_ATTRIBUTE_HIDDEN);
     #endif
 
     string filename = bucketPath + "/" + key + NEU_STORAGE_EXT;
@@ -97,7 +97,7 @@ json setData(const json &input) {
 json getKeys(const json &input) {
     json output;
     output["returnValue"] = json::array();
-    string bucketPath = settings::joinAppPath(NEU_STORAGE_DIR);
+    string bucketPath = settings::joinDataPath(NEU_STORAGE_DIR);
 
     fs::DirReaderResult dirResult;
     dirResult = fs::readDirectory(bucketPath);

@@ -578,12 +578,14 @@ namespace webview {
 
 #define WIN32_LEAN_AND_MEAN
 #include <Shlwapi.h>
+#include <shlobj.h>
 #include <codecvt>
 #include <stdlib.h>
 #include <windows.h>
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "Shlwapi.lib")
+#pragma comment(lib, "Shell32.lib")
 
 // EdgeHTML headers and libs
 #include <objbase.h>
@@ -679,20 +681,45 @@ namespace webview {
             std::atomic_flag flag = ATOMIC_FLAG_INIT;
             flag.test_and_set();
 
-            char currentExePath[MAX_PATH];
-            GetModuleFileNameA(NULL, currentExePath, MAX_PATH);
-            char* currentExeName = PathFindFileNameA(currentExePath);
+            std::wstring webViewUserDataFolder;
+            wchar_t envUserData[32767];
+            DWORD lenUserData = GetEnvironmentVariableW(L"WEBVIEW2_USER_DATA_FOLDER", envUserData, 32767);
+            if (lenUserData > 0 && lenUserData < 32767) {
+                webViewUserDataFolder.assign(envUserData, lenUserData);
+            } else {
+                std::wstring appdataDir;
+                wchar_t envAppData[32767];
+                DWORD lenAppData = GetEnvironmentVariableW(L"APPDATA", envAppData, 32767);
+                if (lenAppData > 0 && lenAppData < 32767) {
+                    appdataDir.assign(envAppData, lenAppData);
+                }
+                if (appdataDir.empty()) {
+                    PWSTR knownPath = nullptr;
+                    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &knownPath)) && knownPath != nullptr) {
+                        appdataDir.assign(knownPath);
+                    }
+                    if (knownPath != nullptr) {
+                        CoTaskMemFree(knownPath);
+                    }
+                }
+                while (!appdataDir.empty() && (appdataDir.back() == L'\\' || appdataDir.back() == L'/')) {
+                    appdataDir.pop_back();
+                }
 
-            std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> wideCharConverter;
-            // std::wstring userDataFolder =
-            // wideCharConverter.from_bytes(std::getenv("APPDATA"));
-            // userDataFolder 会有中文，导致无法启动
-            // 设置本地环境以支持中文字符
-            std::setlocale(LC_ALL, "");
-            // 直接使用 _wgetenv 获取 APPDATA 环境变量
-            const wchar_t* appdata = _wgetenv(L"APPDATA");
-            std::wstring userDataFolder = appdata;
-            std::wstring currentExeNameW = wideCharConverter.from_bytes(currentExeName);
+                wchar_t currentExePathW[4096];
+                DWORD exeLen = GetModuleFileNameW(NULL, currentExePathW, 4096);
+                std::wstring exeStemW = L"neutralino";
+                if (exeLen > 0 && exeLen < 4096) {
+                    std::wstring stem = std::filesystem::path(std::wstring(currentExePathW, exeLen)).stem().wstring();
+                    if (!stem.empty()) {
+                        exeStemW = stem;
+                    }
+                }
+
+                if (!appdataDir.empty()) {
+                    webViewUserDataFolder = appdataDir + L"\\dlcv\\" + exeStemW + L"\\webview";
+                }
+            }
 
             // 读取 DLCV_WEBVIEW 环境变量，未设置则使用默认值
             wchar_t envWebView[32767];
@@ -709,7 +736,7 @@ namespace webview {
 
             HRESULT res = CreateCoreWebView2EnvironmentWithOptions(
                 browserExecutableFolder.empty() ? nullptr : browserExecutableFolder.c_str(),
-                (userDataFolder + L"/" + currentExeNameW).c_str(),
+                webViewUserDataFolder.empty() ? nullptr : webViewUserDataFolder.c_str(),
                 nullptr,
                 new webview2_com_handler(wnd, [&](ICoreWebView2Controller* controller) {
                     m_controller = controller;

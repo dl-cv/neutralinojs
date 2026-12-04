@@ -190,14 +190,14 @@ namespace window {
 
         if (pos.first > 0 && pos.second > 0)
         {
-            filesystem::create_directories(CONVSTR(settings::joinAppPath("/.tmp")));
-            fs::FileWriterOptions writerOptions = { settings::joinAppPath(NEU_WIN_CONFIG_FILE), options.dump() };
+            filesystem::create_directories(CONVSTR(settings::joinDataPath("/.tmp")));
+            fs::FileWriterOptions writerOptions = { settings::joinDataPath(NEU_WIN_CONFIG_FILE), options.dump() };
             fs::writeFile(writerOptions);
         }
     }
 
     bool __loadSavedWindowProps() {
-        fs::FileReaderResult readerResult = fs::readFile(settings::joinAppPath(NEU_WIN_CONFIG_FILE));
+        fs::FileReaderResult readerResult = fs::readFile(settings::joinDataPath(NEU_WIN_CONFIG_FILE));
         if (readerResult.status != errors::NE_ST_OK)
         {
             return false;

@@ -50,6 +50,8 @@ string getGlobalVars();
 void setGlobalArgs(const json &args);
 string joinAppPath(const string &filename);
 string getAppPath();
+string joinDataPath(const string &filename);
+string getDataPath();
 string getConfigFile();
 settings::AppMode getMode();
 void setPort(int port);

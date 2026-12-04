@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include <filesystem>
 #include <string>
 #include <thread>
 #if defined(_WIN32)
@@ -110,8 +111,9 @@ void __configureLogger() {
 
     if (enableLogFile)
     {
+        filesystem::create_directories(CONVSTR(settings::getDataPath()));
         defaultConf.setGlobally(
-            el::ConfigurationType::Filename, settings::joinAppPath(NEU_APP_LOG_FILE));
+            el::ConfigurationType::Filename, settings::joinDataPath(NEU_APP_LOG_FILE));
     }
     defaultConf.setGlobally(
         el::ConfigurationType::ToFile, enableLogFile ? "true" : "false");

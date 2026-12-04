@@ -675,11 +675,11 @@ namespace os {
                     // doesn't update the icon if the path is the same as the previous one,
                     // regardless whether the file contents changed or not.
                     useOtherTempTrayIcon = !useOtherTempTrayIcon;
-                    string tempIconPath = settings::joinAppPath(
+                    string tempIconPath = settings::joinDataPath(
                         useOtherTempTrayIcon ? "/.tmp/tray_icon_linux_01.png" : "/.tmp/tray_icon_linux_02.png"
                     );
 
-                    string tempDirPath = settings::joinAppPath("/.tmp");
+                    string tempDirPath = settings::joinDataPath("/.tmp");
                     filesystem::create_directories(tempDirPath);
                     resources::extractFile(iconPath, tempIconPath);
                     fullIconPath = filesystem::absolute(tempIconPath);
