@@ -595,6 +595,7 @@ namespace webview {
 // Edge/Chromium headers and libs
 #include "webview2.h"
 #include "popup_window.h"
+#include "top_resize_strip.h"
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "oleaut32.lib")
 
@@ -965,11 +966,53 @@ namespace webview {
                     case WM_SIZE:
                         w->m_browser->resize(hwnd);
                         break;
+                    case WM_NCHITTEST:
+                    {
+                        LRESULT hit = DefWindowProc(hwnd, msg, wp, lp);
+                        if (hit == HTCLIENT && w != nullptr) {
+                            POINT pt{ GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+                            LRESULT topHit = w->m_topResizeStrip.hit_test_owner(hwnd, pt);
+                            if (topHit != HTNOWHERE) {
+                                return static_cast<int>(topHit);
+                            }
+                        }
+                        return static_cast<int>(hit);
+                    }
+                    case WM_WINDOWPOSCHANGED:
+                    {
+                        LRESULT res = DefWindowProc(hwnd, msg, wp, lp);
+                        if (w != nullptr) {
+                            w->m_topResizeStrip.sync(hwnd);
+                        }
+                        return static_cast<int>(res);
+                    }
+                    case WM_ENTERSIZEMOVE:
+                        if (w != nullptr) {
+                            w->m_topResizeStrip.on_enter_size_move();
+                        }
+                        return static_cast<int>(DefWindowProc(hwnd, msg, wp, lp));
+                    case WM_EXITSIZEMOVE:
+                        if (w != nullptr) {
+                            w->m_topResizeStrip.on_exit_size_move(hwnd);
+                        }
+                        return static_cast<int>(DefWindowProc(hwnd, msg, wp, lp));
+                    case WM_STYLECHANGED:
+                    case WM_DPICHANGED:
+                    {
+                        LRESULT res = DefWindowProc(hwnd, msg, wp, lp);
+                        if (w != nullptr) {
+                            w->m_topResizeStrip.sync(hwnd);
+                        }
+                        return static_cast<int>(res);
+                    }
                     case WM_CLOSE:
                         if (windowStateChange)
                             windowStateChange(WEBVIEW_WINDOW_CLOSE);
                         break;
                     case WM_ACTIVATE:
+                        if (w != nullptr) {
+                            w->m_topResizeStrip.sync(hwnd);
+                        }
                         if (!windowStateChange) break;
                         if (LOWORD(wp) == WA_INACTIVE)
                             windowStateChange(WEBVIEW_WINDOW_BLUR);
@@ -977,6 +1020,9 @@ namespace webview {
                             windowStateChange(WEBVIEW_WINDOW_FOCUS);
                         break;
                     case WM_DESTROY:
+                        if (w != nullptr) {
+                            w->m_topResizeStrip.destroy();
+                        }
                         PostQuitMessage(processExitCode);
                         break;
                     case WM_QUIT:
@@ -1062,6 +1108,7 @@ namespace webview {
                     CW_USEDEFAULT, width, height, nullptr, nullptr,
                     GetModuleHandle(nullptr), nullptr);
                 SetWindowLongPtr(m_window, GWLP_USERDATA, (LONG_PTR)this);
+                m_topResizeStrip.attach(m_window);
                 // 配置图标需要等待 WebView 初始化，首显先使用已加载的应用图标。
                 SendMessageW(m_window, WM_SETICON, ICON_SMALL, (LPARAM)smallIcon);
                 SendMessageW(m_window, WM_SETICON, ICON_BIG, (LPARAM)icon);
@@ -1102,6 +1149,7 @@ namespace webview {
             }
 
             m_browser->resize(m_window);
+            m_topResizeStrip.sync(m_window);
         }
 
         void run() {
@@ -1204,6 +1252,7 @@ namespace webview {
                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE | SWP_FRAMECHANGED);
                 m_browser->resize(m_window);
             }
+            m_topResizeStrip.sync(m_window);
         }
 
         void navigate(const std::string url) {
@@ -1230,6 +1279,7 @@ namespace webview {
         }
 
         HWND m_window;
+        top_resize_strip m_topResizeStrip;
         POINT m_minsz = POINT{ 0, 0 };
         POINT m_maxsz = POINT{ 0, 0 };
         DWORD m_main_thread = GetCurrentThreadId();
